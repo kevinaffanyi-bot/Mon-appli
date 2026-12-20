@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#1d4ed8" />
+<title>Limify - Révisions</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--line:#e2e8f0;--text:#0f172a;--muted:#64748b;--primary:#1d4ed8;--soft:#eff6ff;--ok:#059669;--okbg:#ecfdf5;--bad:#dc2626;--badbg:#fef2f2}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:14px 16px;font-weight:700;font-size:1.2rem;color:var(--primary);z-index:5}
+main{max-width:720px;margin:0 auto;padding:16px 16px 96px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:1.1rem;margin:0 0 10px}
+h3{font-size:1rem;margin:14px 0 6px}
+p{margin:0 0 8px}
+.muted{color:var(--muted);font-size:.88rem}
+label{display:block;font-weight:600;font-size:.88rem;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;font:inherit;background:#fff;min-height:46px}
+textarea{min-height:140px;resize:vertical}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button{font:inherit;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:12px;border:1px solid transparent;font-weight:600;background:var(--primary);color:#fff;margin-top:12px}
+.btn.sec{background:#fff;color:#334155;border-color:var(--line)}
+.btn.danger{background:#fff;color:var(--bad);border-color:#fecaca}
+.btn.sm{min-height:38px;padding:0 12px;font-size:.85rem;margin-top:0}
+.btn.block{width:100%}
+.big{font-size:2.2rem;font-weight:800}
+.up{color:var(--ok);font-weight:600}.down{color:var(--bad);font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.bar{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.72rem;color:var(--muted)}
+.track{width:100%;height:70px;background:var(--bg);border:1px solid var(--line);border-radius:8px;display:flex;align-items:flex-end;padding:3px}
+.fill{width:100%;border-radius:5px;background:var(--primary)}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #f1f5f9}
+.item:last-child{border-bottom:0}
+.alert{border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:.9rem;background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+.opt{display:block;width:100%;text-align:left;min-height:48px;padding:10px 14px;margin-top:8px;border:1px solid var(--line);background:#fff;border-radius:12px}
+.opt.good{background:var(--okbg);border-color:#a7f3d0}
+.opt.wrong{background:var(--badbg);border-color:#fecaca}
+.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:12px}
+.progress>div{height:100%;background:var(--primary)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{min-height:46px;border:1px solid var(--line);background:#fff;border-radius:12px;font-weight:600;font-size:.8rem}
+.day.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{border:0;background:none;padding:10px 2px;font-size:.72rem;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px}
+nav button span{font-size:1.2rem}
+nav button.on{color:var(--primary)}
+</style>
+</head>
+<body>
+<header>Limify</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+
+<script>
+(function(){
+'use strict';
+var KEY='limify_v1';
+var DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+var SHORT=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+var TABS=[['home','🏠','Accueil'],['time','🗓️','Horaires'],['courses','📚','Cours'],['quiz','✏️','Quiz'],['remind','🔔','Rappels']];
+
+function load(){
+  try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.slots)return d;}catch(e){}
+  return {name:'',slots:[],courses:[],attempts:[],reminder:{on:false,days:[0,1,2,3,4],time:'18:00',lastShown:''}};
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}}
+var db=load();
+var ui={tab:'home',editing:null,quiz:null};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function $(s){return document.querySelector(s);}
+function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
+function dayIndex(d){return (d.getDay()+6)%7;}
+function dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function weekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-dayIndex(x));return x;}
+
+/* ---------- Scores ---------- */
+function weekStats(start){
+  var end=new Date(start);end.setDate(end.getDate()+7);
+  var good=0,total=0,perDay=[0,0,0,0,0,0,0],cnt=[0,0,0,0,0,0,0],n=0;
+  db.attempts.forEach(function(a){
+    var d=new Date(a.date);
+    if(d>=start&&d<end){good+=a.score;total+=a.total;n++;var i=dayIndex(d);perDay[i]+=a.score;cnt[i]+=a.total;}
+  });
+  return {pct:total?Math.round(good/total*100):null,n:n,days:perDay.map(function(v,i){return cnt[i]?Math.round(v/cnt[i]*100):null;})};
+}
+
+/* ---------- Génération des questions ---------- */
+function genQuestions(course,n){
+  var lines=course.notes.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+  var defs=[],texts=[];
+  lines.forEach(function(l){
+    var m=l.match(/^(.{2,60}?)\s*(?::|—|–| - )\s*(.{6,})$/);
+    if(m)defs.push({t:m[1].trim(),d:m[2].trim()});else texts.push(l);
+  });
+  var pool={};
+  lines.join(' ').split(/[^\p{L}\p{N}'-]+/u).forEach(function(w){if(w.length>=6)pool[w.toLowerCase()]=w;});
+  var poolList=Object.keys(pool).map(function(k){return pool[k];});
+  var qs=[];
+  defs.forEach(function(d){
+    var others=shuffle(defs.filter(function(x){return x!==d;}).map(function(x){return x.d;})).slice(0,3);
+    if(others.length>=2){
+      var opts=shuffle([d.d].concat(others));
+      qs.push({type:'qcm',q:'Quelle est la bonne définition de « '+d.t+' » ?',opts:opts,ans:opts.indexOf(d.d)});
+    }else{
+      qs.push({type:'flash',q:'Explique avec tes mots : « '+d.t+' »',answer:d.d});
+    }
+  });
+  texts.forEach(function(t){
+    var sentences=t.match(/[^.!?]+[.!?]?/g)||[t];
+    sentences.forEach(function(s){
+      s=s.trim();if(s.length<25)return;
+      var ws=s.split(/[^\p{L}\p{N}'-]+/u).filter(function(w){return w.length>=6;});
+      if(!ws.length)return;
+      var word=ws[Math.floor(Math.random()*ws.length)];
+      var blank=s.replace(word,'_____');
+      var dist=shuffle(poolList.filter(function(w){return w.toLowerCase()!==word.toLowerCase();})).slice(0,3);
+      if(dist.length>=3){
+        var opts=shuffle([word].concat(dist));
+        qs.push({type:'qcm',q:'Complète la phrase : '+blank,opts:opts,ans:opts.indexOf(word)});
+      }else{
+        qs.push({type:'flash',q:'Complète la phrase : '+blank,answer:word});
+      }
+    });
+  });
+  return shuffle(qs).slice(0,n);
+}
+
+/* ---------- Rappels ---------- */
+function reminderDue(){
+  var r=db.reminder;if(!r.on)return false;
+  var now=new Date();
+  if(r.days.indexOf(dayIndex(now))<0)return false;
+  var p=r.time.split(':');
+  if(now.getHours()*60+now.getMinutes()<(+p[0])*60+(+p[1]))return false;
+  return r.lastShown!==dayKey(now);
+}
+function notify(){
+  var msg='C\'est l\'heure de réviser ! Fais un petit quiz sur Limify.';
+  try{if('Notification' in window&&Notification.permission==='granted'){new Notification('Limify',{body:msg});}}catch(e){}
+}
+function tick(){
+  if(reminderDue()){
+    notify();
+    if(ui.tab==='home')render();
+  }
+}
+
+/* ---------- Vues ---------- */
+function viewHome(){
+  var now=new Date(),ws=weekStart(now);
+  var cur=weekStats(ws);var prev=new Date(ws);prev.setDate(prev.getDate()-7);var pst=weekStats(prev);
+  var h='';
+  if(reminderDue())h+='<div class="alert">🔔 C\'est l\'heure de réviser'+(db.name?', '+esc(db.name):'')+' ! <button class="btn sm" data-a="dismiss" style="margin-left:8px">Compris</button></div>';
+  h+='<div class="card"><h2>Bonjour'+(db.name?' '+esc(db.name):'')+' 👋</h2>';
+  if(!db.name)h+='<label for="nm">Ton prénom</label><div class="row"><input id="nm" placeholder="Ex : Kevin"><button class="btn sm" data-a="name">Enregistrer</button></div>';
+  else h+='<p class="muted">Prêt pour une petite révision ?</p>';
+  h+='<button class="btn block" data-a="gotab" data-v="quiz">Commencer un quiz</button></div>';
+  h+='<div class="card"><h2>Score de la semaine</h2>';
+  if(cur.pct===null){h+='<p class="muted">Pas encore de quiz cette semaine. Fais-en un pour voir ton score.</p>';}
+  else{
+    h+='<div class="big">'+cur.pct+'%</div><p class="muted">'+cur.n+' quiz cette semaine</p>';
+    if(pst.pct!==null){
+      var diff=cur.pct-pst.pct;
+      h+='<p class="'+(diff>=0?'up':'down')+'">'+(diff>=0?'▲ +':'▼ ')+diff+' points par rapport à la semaine dernière</p>';
+    }
+  }
+  h+='<div class="bars">';
+  cur.days.forEach(function(v,i){
+    h+='<div class="bar"><div>'+(v===null?'':v+'%')+'</div><div class="track"><div class="fill" style="height:'+(v===null?0:Math.max(v,4))+'%"></div></div><div>'+SHORT[i]+'</div></div>';
+  });
+  h+='</div></div>';
+  var today=dayIndex(now);
+  var todays=db.slots.filter(function(s){return s.day===today;}).sort(function(a,b){return a.start<b.start?-1:1;});
+  h+='<div class="card"><h2>Aujourd\'hui ('+DAYS[today]+')</h2>';
+  if(!todays.length)h+='<p class="muted">Aucun cours prévu. Ajoute ton emploi du temps dans l\'onglet Horaires.</p>';
+  todays.forEach(function(s){h+='<div class="item"><div><b>'+esc(s.subject)+'</b></div><div class="muted">'+esc(s.start)+' - '+esc(s.end)+'</div></div>';});
+  h+='</div>';
+  return h;
+}
+
+function viewTime(){
+  var h='<div class="card"><h2>Ajouter un cours à l\'emploi du temps</h2>';
+  h+='<label for="sd">Jour</label><select id="sd">'+DAYS.map(function(d,i){return '<option value="'+i+'">'+d+'</option>';}).join('')+'</select>';
+  h+='<label for="ss">Matière</label><input id="ss" placeholder="Ex : Mathématiques">';
+  h+='<div class="row"><div><label for="s1">Début</label><input id="s1" type="time" value="08:00"></div><div><label for="s2">Fin</label><input id="s2" type="time" value="09:00"></div></div>';
+  h+='<button class="btn block" data-a="addslot">Ajouter</button></div>';
+  for(var d=0;d<7;d++){
+    var list=db.slots.filter(function(s){return s.day===d;}).sort(function(a,b){return a.start<b.start?-1:1;});
+    if(!list.length)continue;
+    h+='<div class="card"><h2>'+DAYS[d]+'</h2>';
+    list.forEach(function(s){h+='<div class="item"><div><b>'+esc(s.subject)+'</b><div class="muted">'+esc(s.start)+' - '+esc(s.end)+'</div></div><button class="btn danger sm" data-a="delslot" data-v="'+s.id+'">Supprimer</button></div>';});
+    h+='</div>';
+  }
+  return h;
+}
+
+function viewCourses(){
+  var e=ui.editing?db.courses.filter(function(c){return c.id===ui.editing;})[0]:null;
+  var h='<div class="card"><h2>'+(e?'Modifier le cours':'Ajouter un cours')+'</h2>';
+  h+='<p class="muted">Écris ou colle ton cours. Pour de meilleures questions, écris les définitions sous la forme <b>mot : définition</b>, une par ligne.</p>';
+  h+='<label for="ct">Titre</label><input id="ct" placeholder="Ex : Les fractions" value="'+esc(e?e.title:'')+'">';
+  h+='<label for="cs">Matière</label><input id="cs" placeholder="Ex : Mathématiques" value="'+esc(e?e.subject:'')+'">';
+  h+='<label for="cn">Notes du cours</label><textarea id="cn" placeholder="Numérateur : le nombre du haut d\'une fraction&#10;Dénominateur : le nombre du bas d\'une fraction&#10;Pour additionner deux fractions, il faut le même dénominateur.">'+esc(e?e.notes:'')+'</textarea>';
+  h+='<button class="btn block" data-a="savecourse">'+(e?'Enregistrer les changements':'Ajouter le cours')+'</button>';
+  if(e)h+='<button class="btn sec block" data-a="canceledit">Annuler</button>';
+  h+='</div>';
+  if(db.courses.length){
+    h+='<div class="card"><h2>Mes cours</h2>';
+    db.courses.forEach(function(c){
+      h+='<div class="item"><div><b>'+esc(c.title)+'</b><div class="muted">'+esc(c.subject)+'</div></div><div class="row" style="flex:none"><button class="btn sm" data-a="quizcourse" data-v="'+c.id+'">Quiz</button><button class="btn sec sm" data-a="editcourse" data-v="'+c.id+'">✎</button><button class="btn danger sm" data-a="delcourse" data-v="'+c.id+'">✕</button></div></div>';
+    });
+    h+='</div>';
+  }
+  return h;
+}
+
+function viewQuiz(){
+  var q=ui.quiz;
+  if(!q){
+    if(!db.courses.length)return '<div class="card"><h2>Quiz</h2><p class="muted">Ajoute d\'abord un cours dans l\'onglet Cours. Les questions seront créées à partir de tes notes.</p><button class="btn block" data-a="gotab" data-v="courses">Ajouter un cours</button></div>';
+    var h='<div class="card"><h2>Lancer un quiz</h2><label for="qc">Cours</label><select id="qc">'+db.courses.map(function(c){return '<option value="'+c.id+'">'+esc(c.title)+'</option>';}).join('')+'</select>';
+    h+='<label for="qn">Nombre de questions</label><select id="qn"><option>5</option><option selected>10</option><option>15</option></select>';
+    h+='<button class="btn block" data-a="startquiz">Commencer</button></div>';
+    return h;
+  }
+  if(q.done){
+    var pct=Math.round(q.score/q.list.length*100);
+    var msg=pct>=80?'Excellent travail ! 🎉':pct>=50?'Bien, continue comme ça 💪':'Relis ton cours et réessaie, tu vas y arriver 🙂';
+    return '<div class="card"><h2>Résultat</h2><div class="big">'+q.score+' / '+q.list.length+'</div><p>'+pct+'% - '+msg+'</p><button class="btn block" data-a="startquiz" data-v="'+q.courseId+'">Refaire un quiz</button><button class="btn sec block" data-a="endquiz">Terminer</button></div>';
+  }
+  var it=q.list[q.i];
+  var h='<div class="card"><div class="progress"><div style="width:'+Math.round(q.i/q.list.length*100)+'%"></div></div><p class="muted">Question '+(q.i+1)+' sur '+q.list.length+'</p><h2>'+esc(it.q)+'</h2>';
+  if(it.type==='qcm'){
+    it.opts.forEach(function(o,k){
+      var cls='opt';
+      if(q.picked!==null){if(k===it.ans)cls+=' good';else if(k===q.picked)cls+=' wrong';}
+      h+='<button class="'+cls+'" data-a="pick" data-v="'+k+'"'+(q.picked!==null?' disabled':'')+'>'+esc(o)+'</button>';
+    });
+    if(q.picked!==null)h+='<button class="btn block" data-a="next">'+(q.i+1<q.list.length?'Question suivante':'Voir le résultat')+'</button>';
+  }else{
+    if(!q.shown)h+='<button class="btn block" data-a="reveal">Voir la réponse</button>';
+    else{
+      h+='<div class="alert" style="background:var(--soft);border-color:#bfdbfe;color:#1e3a8a">Réponse : '+esc(it.answer)+'</div><p>Est-ce que tu le savais ?</p><div class="row"><button class="btn" data-a="self" data-v="1">Oui</button><button class="btn sec" data-a="self" data-v="0">Non</button></div>';
+    }
+  }
+  h+='</div>';
+  return h;
+}
+
+function viewRemind(){
+  var r=db.reminder;
+  var h='<div class="card"><h2>Rappels de révision</h2>';
+  h+='<label><input type="checkbox" id="ron" style="width:auto;min-height:0" '+(r.on?'checked':'')+'> Activer les rappels</label>';
+  h+='<label>Jours</label><div class="days">'+SHORT.map(function(d,i){return '<button class="day'+(r.days.indexOf(i)>=0?' on':'')+'" data-a="toggleday" data-v="'+i+'">'+d+'</button>';}).join('')+'</div>';
+  h+='<label for="rt">Heure</label><input id="rt" type="time" value="'+esc(r.time)+'">';
+  h+='<button class="btn block" data-a="saveremind">Enregistrer</button>';
+  h+='<button class="btn sec block" data-a="perm">Autoriser les notifications</button>';
+  h+='<p class="muted" style="margin-top:12px">Le rappel s\'affiche en haut de l\'accueil et en notification quand Limify est ouverte à l\'heure choisie. Si l\'application est fermée, le rappel apparaît à la prochaine ouverture.</p></div>';
+  return h;
+}
+
+function render(){
+  var v=ui.tab==='home'?viewHome():ui.tab==='time'?viewTime():ui.tab==='courses'?viewCourses():ui.tab==='quiz'?viewQuiz():viewRemind();
+  $('#app').innerHTML=v;
+  $('#nav').innerHTML=TABS.map(function(t){return '<button class="'+(ui.tab===t[0]?'on':'')+'" data-a="gotab" data-v="'+t[0]+'"><span>'+t[1]+'</span>'+t[2]+'</button>';}).join('');
+}
+
+/* ---------- Actions ---------- */
+function finishQuiz(){
+  var q=ui.quiz;q.done=true;
+  db.attempts.push({date:new Date().toISOString(),courseId:q.courseId,score:q.score,total:q.list.length});
+  save();
+}
+function startQuiz(id,n){
+  var c=db.courses.filter(function(x){return x.id===id;})[0];
+  if(!c)return;
+  var list=genQuestions(c,n);
+  if(!list.length){alert('Pas assez de matière dans ce cours pour créer des questions. Ajoute plus de notes (idéalement des lignes « mot : définition »).');ui.quiz=null;ui.tab='courses';render();return;}
+  ui.quiz={courseId:id,list:list,i:0,score:0,picked:null,shown:false,done:false};
+  ui.tab='quiz';render();
+}
+function advance(){
+  var q=ui.quiz;q.i++;q.picked=null;q.shown=false;
+  if(q.i>=q.list.length)finishQuiz();
+  render();
+}
+
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest('[data-a]');if(!b)return;
+  var a=b.getAttribute('data-a'),v=b.getAttribute('data-v');
+  if(a==='gotab'){ui.tab=v;if(v!=='quiz'||(ui.quiz&&ui.quiz.done))ui.quiz=ui.quiz&&!ui.quiz.done?ui.quiz:null;render();}
+  else if(a==='name'){var n=val('nm');if(n){db.name=n;save();render();}}
+  else if(a==='dismiss'){db.reminder.lastShown=dayKey(new Date());save();render();}
+  else if(a==='addslot'){
+    var s=val('ss');if(!s){alert('Écris le nom de la matière.');return;}
+    db.slots.push({id:uid(),day:+val('sd'),subject:s,start:val('s1'),end:val('s2')});save();render();
+  }
+  else if(a==='delslot'){db.slots=db.slots.filter(function(x){return x.id!==v;});save();render();}
+  else if(a==='savecourse'){
+    var t=val('ct'),sj=val('cs'),nt=val('cn');
+    if(!t||!nt){alert('Écris au moins un titre et des notes.');return;}
+    if(ui.editing){db.courses.forEach(function(c){if(c.id===ui.editing){c.title=t;c.subject=sj;c.notes=nt;}});ui.editing=null;}
+    else db.courses.push({id:uid(),title:t,subject:sj,notes:nt});
+    save();render();
+  }
+  else if(a==='editcourse'){ui.editing=v;render();window.scrollTo(0,0);}
+  else if(a==='canceledit'){ui.editing=null;render();}
+  else if(a==='delcourse'){if(confirm('Supprimer ce cours ?')){db.courses=db.courses.filter(function(x){return x.id!==v;});save();render();}}
+  else if(a==='quizcourse'){startQuiz(v,10);}
+  else if(a==='startquiz'){
+    var id=v||val('qc');var n=v?10:+val('qn');startQuiz(id,n||10);
+  }
+  else if(a==='pick'){
+    var q=ui.quiz;if(q.picked!==null)return;
+    q.picked=+v;if(q.picked===q.list[q.i].ans)q.score++;render();
+  }
+  else if(a==='next'){advance();}
+  else if(a==='reveal'){ui.quiz.shown=true;render();}
+  else if(a==='self'){if(v==='1')ui.quiz.score++;advance();}
+  else if(a==='endquiz'){ui.quiz=null;ui.tab='home';render();}
+  else if(a==='toggleday'){
+    var i=+v,k=db.reminder.days.indexOf(i);
+    if(k>=0)db.reminder.days.splice(k,1);else db.reminder.days.push(i);
+    save();render();
+  }
+  else if(a==='saveremind'){
+    db.reminder.on=document.getElementById('ron').checked;
+    db.reminder.time=val('rt')||'18:00';
+    db.reminder.lastShown='';
+    save();alert('Rappels enregistrés.');
+  }
+  else if(a==='perm'){
+    if(!('Notification' in window)){alert('Ton navigateur ne gère pas les notifications. Le rappel s\'affichera dans l\'application.');return;}
+    Notification.requestPermission().then(function(p){alert(p==='granted'?'Notifications activées.':'Notifications refusées. Le rappel s\'affichera dans l\'application.');});
+  }
+});
+
+render();
+setInterval(tick,30000);
+})();
+</script>
+</body>
+</html>
